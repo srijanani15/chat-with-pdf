@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chat with your PDF</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📄</text></svg>">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* ---------- Look and feel (Inter, tight letter spacing, soft cards) ---------- */
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: #F7F8F6; color: #14211E;
+      font-family: 'Inter', sans-serif; letter-spacing: -0.011em;
+    }
+    .page { max-width: 760px; margin: 0 auto; padding: 56px 20px 140px; }
+
+    .hero { text-align: center; margin-bottom: 28px; }
+    .pill {
+      display: inline-block; font-size: 12px; font-weight: 600; letter-spacing: 0.02em;
+      color: #0B6B3B; background: #DDF5E7; border: 1px solid #BFEBD2;
+      padding: 5px 12px; border-radius: 999px; margin-bottom: 18px;
+    }
+    .hero h1 { font-size: 44px; font-weight: 700; letter-spacing: -0.035em; line-height: 1.08; color: #0F2E2A; margin: 0 0 12px; }
+    .hero p { font-size: 16.5px; line-height: 1.55; color: #5B6864; margin: 0 auto; max-width: 520px; }
+
+    .drop {
+      display: block; background: #FFFFFF; border: 1.5px dashed #BFD9CB; border-radius: 16px;
+      padding: 26px; text-align: center; cursor: pointer; transition: all .15s ease;
+    }
+    .drop:hover, .drop.over { border-color: #3DDC84; background: #F7FDF9; }
+    .drop b { display: block; font-size: 15px; margin-bottom: 4px; }
+    .drop span { font-size: 13.5px; color: #6B7672; }
+    .drop input { display: none; }
+
+    .file-chip {
+      display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 500; color: #0B6B3B;
+      background: #DDF5E7; border: 1px solid #BFEBD2; padding: 6px 12px; border-radius: 999px; margin: 14px 0 4px;
+    }
+
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 14px 0 22px; }
+    .stat { background: #FFFFFF; border: 1px solid #E6EAE7; border-radius: 14px; padding: 14px 16px; box-shadow: 0 1px 2px rgba(16, 40, 34, 0.04); }
+    .stat .v { font-size: 22px; font-weight: 700; letter-spacing: -0.03em; color: #0F2E2A; line-height: 1.1; }
+    .stat .l { font-size: 12.5px; color: #6B7672; margin-top: 4px; }
+
+    .section-label { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #6B7672; margin: 26px 0 10px; }
+
+    details { background: #FFFFFF; border: 1px solid #E6EAE7; border-radius: 14px; margin-top: 10px; }
+    summary { cursor: pointer; padding: 12px 16px; font-size: 14px; font-weight: 500; color: #3E4B47; }
+    details .inside { padding: 0 12px 12px; }
+
+    .chunk, .src { background: #FFFFFF; border: 1px solid #E6EAE7; border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; }
+    .chunk .n { font-size: 11.5px; font-weight: 600; color: #6B7672; letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 4px; }
+    .chunk .body, .src .body { font-size: 14px; line-height: 1.55; color: #3E4B47; }
+    .caption { font-size: 12.5px; color: #8A9591; margin: 4px 2px 0; }
+
+    .q-wrap { display: flex; justify-content: flex-end; margin: 22px 0 10px; }
+    .q { background: #0F2E2A; color: #F2F7F4; padding: 12px 18px; border-radius: 18px 18px 4px 18px; font-size: 15.5px; line-height: 1.5; max-width: 80%; }
+    .a { background: #FFFFFF; border: 1px solid #E6EAE7; border-radius: 18px; padding: 18px 20px; box-shadow: 0 4px 16px rgba(16, 40, 34, 0.06); }
+    .a .tag { font-size: 12px; font-weight: 600; letter-spacing: 0.02em; color: #0B6B3B; margin-bottom: 6px; }
+    .a .txt { font-size: 16px; line-height: 1.6; }
+    .a.miss { background: #FFF8F2; border-color: #F6DCC8; }
+    .a.miss .tag { color: #A4471F; }
+    .a.err { background: #FFF4F4; border-color: #F3D0D0; }
+    .a.err .tag { color: #A12C2C; }
+
+    .src .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .badge { font-size: 11.5px; font-weight: 600; color: #0B6B3B; background: #DDF5E7; padding: 3px 9px; border-radius: 999px; }
+    .badge.off { color: #6B7672; background: #EEF1EF; }
+    .score { font-size: 12.5px; color: #6B7672; font-variant-numeric: tabular-nums; }
+    .bar { height: 5px; background: #EEF1EF; border-radius: 999px; overflow: hidden; margin-bottom: 10px; }
+    .bar span { display: block; height: 100%; background: linear-gradient(90deg, #3DDC84, #1FA463); border-radius: 999px; }
+    .bar.off span { background: #C9D1CD; }
+
+    .empty { text-align: center; color: #6B7672; font-size: 14.5px; padding: 26px 18px; border: 1px dashed #D5DCD8; border-radius: 16px; background: #FBFCFB; margin-top: 8px; }
+    .warn-card { background: #FFF8F2; border: 1px solid #F6DCC8; color: #7A3A17; border-radius: 14px; padding: 14px 16px; font-size: 14.5px; margin-top: 8px; }
+    .thinking { color: #6B7672; font-size: 14.5px; margin: 14px 4px; }
+
+    .clear {
+      display: block; width: 100%; margin-top: 18px; background: #FFFFFF; border: 1px solid #E6EAE7; border-radius: 12px;
+      padding: 10px 14px; font: 500 14px 'Inter', sans-serif; color: #14211E; cursor: pointer; transition: all .15s ease;
+    }
+    .clear:hover { border-color: #3DDC84; color: #0B6B3B; background: #F4FCF7; }
+
+    .bottom { position: fixed; left: 0; right: 0; bottom: 0; background: #F7F8F6; padding: 14px 20px 22px; }
+    .bottom form { max-width: 720px; margin: 0 auto; display: flex; gap: 8px; background: #FFFFFF; border: 1px solid #DDE3DF; border-radius: 16px; padding: 6px; box-shadow: 0 6px 24px rgba(16, 40, 34, 0.08); }
+    .bottom form:focus-within { border-color: #1FA463; box-shadow: 0 0 0 4px rgba(61, 220, 132, 0.18); }
+    .bottom input { flex: 1; border: 0; outline: 0; font: 15.5px 'Inter', sans-serif; letter-spacing: -0.011em; padding: 10px 12px; background: transparent; }
+    .bottom button { border: 0; border-radius: 12px; background: #0F2E2A; color: #fff; font: 600 14px 'Inter', sans-serif; padding: 0 18px; cursor: pointer; }
+    .bottom button:disabled, .bottom input:disabled { opacity: .5; cursor: not-allowed; }
+
+    .foot { text-align: center; font-size: 12.5px; color: #8A9591; margin-top: 40px; }
+    .hidden { display: none; }
+
+    @media (max-width: 640px) {
+      .stats { grid-template-columns: repeat(2, 1fr); }
+      .hero h1 { font-size: 34px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="hero">
+      <div class="pill">RAG · Retrieval-Augmented Generation</div>
+      <h1>Chat with your PDF</h1>
+      <p>Upload a PDF and ask as many questions as you like. Answers come only from your document. If it isn't there, the app says so.</p>
+    </div>
+
+    <label class="drop" id="drop">
+      <b>Upload your PDF</b>
+      <span>Click to choose a file, or drag it here</span>
+      <input type="file" id="file" accept="application/pdf">
+    </label>
+
+    <div id="fileArea"></div>
+    <div id="chat"></div>
+
+    <div class="foot">Read → Cut → Store → Search → Ask · Built with RAG by Error Makes Clever</div>
+  </div>
+
+  <div class="bottom">
+    <form id="askForm">
+      <input id="question" placeholder="Upload a PDF first..." autocomplete="off" disabled>
+      <button id="send" disabled>Ask</button>
+    </form>
+  </div>
+
+  <script>
+    let fileId = null;
+    let messages = [];   // the conversation, kept while the page is open
+    let busy = false;
+
+    const fileInput = document.getElementById('file');
+    const drop = document.getElementById('drop');
+    const fileArea = document.getElementById('fileArea');
+    const chat = document.getElementById('chat');
+    const questionBox = document.getElementById('question');
+    const sendButton = document.getElementById('send');
+
+    // Makes text safe to put inside the page
+    function clean(text) {
+      const div = document.createElement('div');
+      div.textContent = text.replace(/\n/g, ' ').trim();
+      return div.innerHTML;
+    }
+
+    // 0 = same meaning, 2 = opposite meaning
+    function matchPercent(distance) {
+      return Math.max(0, Math.min(100, Math.round((1 - distance / 2) * 100)));
+    }
+
+    function setInput(enabled, placeholder) {
+      questionBox.disabled = !enabled;
+      sendButton.disabled = !enabled;
+      questionBox.placeholder = placeholder;
+    }
+
+    // ---------- Upload: the server runs Steps 4, 5 and 6 ----------
+    async function uploadPdf(file) {
+      if (!file) return;
+      fileId = null;
+      messages = [];                       // new PDF, fresh chat
+      fileArea.innerHTML = '<div class="thinking">Reading, cutting and storing your PDF...</div>';
+      chat.innerHTML = '';
+      setInput(false, 'Upload a PDF first...');
+
+      const form = new FormData();
+      form.append('pdf', file);
+      const response = await fetch('/api/upload', { method: 'POST', body: form });
+      const data = await response.json();
+
+      if (!response.ok) {
+        fileArea.innerHTML = `<div class="warn-card">${clean(data.message)}</div>`;
+        return;
+      }
+
+      let html = `<div class="file-chip">📄 ${clean(file.name)}</div>
+        <div class="stats">
+          <div class="stat"><div class="v">${data.pages}</div><div class="l">Pages read</div></div>
+          <div class="stat"><div class="v">${data.characters.toLocaleString()}</div><div class="l">Characters</div></div>
+          <div class="stat"><div class="v">${data.totalChunks}</div><div class="l">Chunks</div></div>
+          <div class="stat"><div class="v">${data.stored}</div><div class="l">Stored</div></div>
+        </div>`;
+
+      if (data.characters === 0) {
+        html += '<div class="warn-card"><b>No text found in this PDF.</b> It is probably a scanned image. Try a PDF with real, selectable text.</div>';
+        fileArea.innerHTML = html;
+        setInput(false, 'This PDF has no text...');
+        return;
+      }
+
+      html += '<details><summary>How your PDF was prepared</summary><div class="inside">';
+      data.chunks.forEach((c, n) => {
+        html += `<div class="chunk"><div class="n">Chunk ${n}</div><div class="body">${clean(c)}</div></div>`;
+      });
+      if (data.totalChunks > 50) html += `<div class="caption">Showing the first 50 of ${data.totalChunks} chunks.</div>`;
+      html += '</div></details>';
+
+      fileArea.innerHTML = html;
+      fileId = data.fileId;
+      setInput(true, 'Ask a question about your PDF...');
+      drawChat();
+    }
+
+    // ---------- Draw the conversation ----------
+    function drawChat(pendingQuestion = null) {
+      if (!messages.length && !pendingQuestion) {
+        chat.innerHTML = '<div class="empty">Ask your first question below. Keep asking: every answer shows the exact parts of the PDF it came from.</div>';
+        return;
+      }
+
+      let html = '<div class="section-label">Conversation</div>';
+      for (const m of messages) {
+        let kind = 'a', tag = 'Answer · from your PDF';
+        if (m.error) { kind = 'a err'; tag = 'Something went wrong'; }
+        else if (m.answer.toLowerCase().includes('not in your notes')) { kind = 'a miss'; tag = 'Not found in your PDF'; }
+
+        html += `<div class="q-wrap"><div class="q">${clean(m.question)}</div></div>
+          <div class="${kind}"><div class="tag">${tag}</div><div class="txt">${clean(m.answer)}</div></div>`;
+
+        const used = Math.min(2, m.found.length);
+        html += `<details><summary>Sources · ${used} chunk${used !== 1 ? 's' : ''} used</summary><div class="inside">`;
+        m.found.forEach((f, rank) => {
+          const isUsed = rank < 2;
+          const label = ['Best match', '2nd match', 'Not used'][Math.min(rank, 2)];
+          const pct = matchPercent(f.distance);
+          html += `<div class="src">
+              <div class="top"><span class="badge${isUsed ? '' : ' off'}">${label}</span>
+              <span class="score">${pct}% match · distance ${f.distance.toFixed(3)}</span></div>
+              <div class="bar${isUsed ? '' : ' off'}"><span style="width:${pct}%"></span></div>
+              <div class="body">${clean(f.text)}</div>
+            </div>`;
+        });
+        html += '</div></details>';
+      }
+
+      if (pendingQuestion) {
+        html += `<div class="q-wrap"><div class="q">${clean(pendingQuestion)}</div></div>
+          <div class="thinking">Reading your notes...</div>`;
+      }
+      else html += '<button class="clear" id="clear">Clear chat</button>';
+
+      chat.innerHTML = html;
+      const clear = document.getElementById('clear');
+      if (clear) clear.onclick = () => { messages = []; drawChat(); };
+      window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+    }
+
+    // ---------- Ask: the server runs Steps 7 and 8 ----------
+    document.getElementById('askForm').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const question = questionBox.value.trim();
+      if (!question || !fileId || busy) return;
+
+      busy = true;
+      questionBox.value = '';
+      drawChat(question);
+
+      try {
+        const response = await fetch('/api/ask', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ fileId, question }),
+        });
+        const data = await response.json();
+        messages.push(response.ok ? data : { question, answer: data.message, error: true, found: [] });
+      } catch {
+        messages.push({ question, answer: "Couldn't reach the server. Is it still running?", error: true, found: [] });
+      }
+      busy = false;
+      drawChat();
+    });
+
+    // ---------- Choosing or dropping a file ----------
+    fileInput.addEventListener('change', () => uploadPdf(fileInput.files[0]));
+    drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
+    drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+    drop.addEventListener('drop', (e) => {
+      e.preventDefault();
+      drop.classList.remove('over');
+      uploadPdf(e.dataTransfer.files[0]);
+    });
+
+    chat.innerHTML = '<div class="empty">Upload a PDF above to get started. College notes, a company policy, a story: anything with real text.</div>';
+  </script>
+</body>
+</html>
